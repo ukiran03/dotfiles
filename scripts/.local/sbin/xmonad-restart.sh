@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
+set -u
 
-# 1. Kill existing bar instances
-pkill xmobar
+# 1. Kill existing bar instances (exact process name match)
+pkill -x xmobar
 
-# 2. Restart XMonad
-# We use & so the script continues even if xmonad takes a moment
-# xmonad --recompile &&
-xmonad --restart
+# 2. Restart XMonad and notify only if the command succeeds
+if xmonad --restart; then
+    # Refresh status indicators
+    laptop-brightness.sh > /dev/null 2>&1
 
-# 3. Refresh peripherals/status indicators
-# changevolume > /dev/null 2>&1
-# uk-bright > /dev/null 2>&1
-laptop-brightness.sh > /dev/null 2>&1
+    # Notify on success
+    dunstify -r 505 -a ignore -i '/home/ukiran/.config/xmonad/assets/xmonad-logo.svg' 'Reloaded Xmonad'
+fi
