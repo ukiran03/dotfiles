@@ -7,23 +7,10 @@
 
 ;;; Code:
 
-;; Global Sync/Startup Command Shorthand
-;;;###autoload
-(defun uk-elfeed (arg)
-  "Open `elfeed`. With a prefix ARG (\\[universal-argument]), initialize
-`elfeed-org` and force a full async database fetch before opening."
-  (interactive "P")
-  (when arg
-    (require 'elfeed-org)
-    (elfeed-org)
-    (elfeed-update))
-  (elfeed))
-
 ;; Core Extensible Database and Engine Setup
 (use-package elfeed
   :straight t
   :preface
-  ;; Declare helper functions early so that variables can safely reference them
   (defun elfeed-display-buffer (buf &optional _act)
     "Custom split window behavior configuration showcasing entry views at
 half frame bounds."
@@ -57,11 +44,24 @@ current article URL."
 ;; Org-Mode Subscriber File Layout Association
 (use-package elfeed-org
   :straight t
-  :after elfeed
-  :custom
-  (rmh-elfeed-org-files (list (expand-file-name "feeds.org" org-directory)))
+  :after (elfeed org)
+  :init
+  (setq rmh-elfeed-org-files
+        (list (expand-file-name "feeds.org" org-directory)))
   :config
   (elfeed-org))
+
+;; Global Sync/Startup Command Shorthand (placed after packages)
+(defun uk-elfeed (arg)
+  "Open `elfeed`. With a prefix ARG (\\[universal-argument]), reload
+`elfeed-org` feeds and trigger an async database update before opening."
+  (interactive "P")
+  (when arg
+    (require 'elfeed)
+    (require 'elfeed-org)
+    (elfeed-org)
+    (elfeed-update))
+  (elfeed))
 
 ;; Advanced Ecosystem Tool Integrations
 ;; <https://github.com/karthink/elfeed-tube>

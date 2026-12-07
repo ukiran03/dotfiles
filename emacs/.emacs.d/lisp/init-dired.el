@@ -141,5 +141,10 @@ is inserted.  Otherwise, display it in another buffer."
   (fd-dired-ls-option
    '("-x ls -ld --quoting-style=literal" . "-ld")))
 
+(use-package diredfl
+  :ensure t
+  :config
+  (diredfl-global-mode 1))
+
 (provide 'init-dired)
 ;;; init-dired.el ends here

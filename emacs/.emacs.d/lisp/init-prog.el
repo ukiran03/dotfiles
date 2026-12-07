@@ -245,6 +245,7 @@
 
 ;; Direnv Integration
 (use-package envrc
+  :disabled t
   :straight t
   :custom
   (envrc-none-lighter nil)
@@ -257,6 +258,10 @@
   :bind
   (:map envrc-mode-map
         ("C-c e" . envrc-command-map)))
+
+(use-package mise
+  :straight t
+  :hook (after-init . global-mise-mode))
 
 (use-package dotenv-mode
   :straight t)

@@ -86,5 +86,21 @@
   :straight t
   :mode (rx ".gleam" eos))
 
+(use-package racket-mode
+  :straight t
+  :hook ((racket-mode . racket-xp-mode)
+         (racket-mode . (lambda ()
+                          (setq-local eldoc-echo-area-use-multiline-p nil))))
+  :bind (:map racket-mode-map
+              ("C-c C-c" . racket-run)
+              ("C-c C-r" . racket-repl)
+              ("C-h ."   . eldoc))
+  :custom
+  (racket-xp-eldoc-level 'complete) ; 'minimal, 'summary, 'complete
+  (racket-show-functions '(racket-show-echo-area))
+  :custom-face
+  (racket-repl-prompt ((t (:inherit font-lock-function-name-face :weight bold)))))
+
+
 (provide 'init-langs)
 ;;; init-langs.el ends here

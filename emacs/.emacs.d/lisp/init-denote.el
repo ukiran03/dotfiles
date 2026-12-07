@@ -9,9 +9,12 @@
 ;; Core Note Management Framework
 (use-package denote
   :straight t
+  :hook
+  (dired-mode . denote-dired-mode-in-directories)
   :custom
   ;; Configure paths and format hooks
   (denote-directory (expand-file-name "~/Documents/Notes"))
+  (denote-dired-directories (list denote-directory))
   (denote-file-type 'org)
   (denote-known-keywords '("meta" "system" "emacs" "media" "programming"
                            "essay" "english" "book" "film" "music"))

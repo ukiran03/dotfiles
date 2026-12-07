@@ -112,12 +112,12 @@ Produces fixed-length, perfectly aligned dates."
   (org-use-fast-todo-selection 'expert)
   (org-todo-keywords
    '((sequence "TODO(t)" "WAIT(w)" "ACTIVE(a)" "|" "CANCELLED(c@)" "MISSED(m@/!)" "DONE(d!)")))
-  (org-todo-keyword-faces
-   `(("ACTIVE" . (:foreground ,(face-attribute 'diary :foreground nil t) :weight bold))
-     ("WAIT"   . (:foreground ,(face-attribute 'warning :foreground nil t)))
-     ("TODO"   . (:foreground ,(face-attribute 'error :foreground nil t) :weight bold))
-     ("CANCELLED"   . (:foreground ,(face-attribute 'shadow :foreground nil t)))
-     ("MISSED"   . (:foreground ,(face-attribute 'shadow :foreground nil t) :weight bold))))
+  ;; (org-todo-keyword-faces
+  ;;  `(("ACTIVE" . (:foreground ,(face-attribute 'diary :foreground nil t) :weight bold))
+  ;;    ("WAIT"   . (:foreground ,(face-attribute 'warning :foreground nil t)))
+  ;;    ("TODO"   . (:foreground ,(face-attribute 'error :foreground nil t) :weight bold))
+  ;;    ("CANCELLED"   . (:foreground ,(face-attribute 'shadow :foreground nil t)))
+  ;;    ("MISSED"   . (:foreground ,(face-attribute 'shadow :foreground nil t) :weight bold))))
 
   ;; Structure Templates
   (org-structure-template-alist

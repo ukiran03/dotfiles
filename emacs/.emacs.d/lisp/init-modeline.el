@@ -87,6 +87,8 @@
      "  "
      (uk-modeline-vc-info uk-modeline-vc-info)
      "  "
+     uk-modeline-mise
+     "  "
      uk-modeline-misc-info
      "  "
      uk-modeline-flymake
@@ -109,6 +111,34 @@
   "Mode line construct displaying `mode-line-defining-kbd-macro' Specific
 to the current window's mode line.")
 (put 'uk-modeline-kbd-macro 'risky-local-variable t)
+
+;;;; Mise
+(defvar-local uk-modeline-mise
+  '(:eval
+    (when (and (bound-and-true-p mise-mode)
+               (boundp 'mise--status)
+               (symbolp mise--status)
+               (not (memq mise--status '(none nil))))
+      (let* ((status-str (symbol-name mise--status))
+             (short (substring status-str 0 (min 1 (length status-str))))
+             (face (pcase mise--status
+                     ((or 'error 'untrust) 'error)
+                     ('global 'success)
+                     ('local 'warning)
+                     (_ 'uk-modeline-unimportant-face))))
+        (concat
+         (propertize " mise:" 'face 'uk-modeline-unimportant-face)
+         (propertize short 'face face)))))
+  "Mode line construct displaying a single-character `mise--status'.")
+(put 'uk-modeline-mise 'risky-local-variable t)
+
+;; (defvar-local uk-modeline-mise
+;;   '(:eval
+;;     (when (and (bound-and-true-p mise-mode)
+;;                (boundp 'mise--status)
+;;                (symbolp mise--status)
+;;                (not (memq mise--status '(none nil))))
+;;       (let* ((status-str ))))))
 
 ;;;; Narrow
 (defvar-local uk-modeline-narrow
@@ -308,18 +338,20 @@ fallback text."
                    primary
                  fallback)))
     (if icon (concat icon " ") "")))
+
+
 ;;;; VC
 
 (defvar-local uk-modeline-vc-info
-    '(:eval
-      (when-let* ((file buffer-file-name)
-                  (backend (vc-backend file)))
-        (let* ((branch (uk-modeline--vc-branch-name file backend))
-               (vc-face (uk-modeline--vc-face file backend))
-               ;; We safely reference the face here to ensure `nil` or `t`
-               ;; cannot be passed.
-               (face (if vc-face `(:inherit ,vc-face :weight bold) 'mode-line)))
-          (uk-modeline--vc-text file branch face))))
+  '(:eval
+    (when-let* ((file buffer-file-name)
+                (backend (vc-backend file)))
+      (let* ((branch (uk-modeline--vc-branch-name file backend))
+             (vc-face (uk-modeline--vc-face file backend))
+             ;; We safely reference the face here to ensure `nil` or `t`
+             ;; cannot be passed.
+             (face (if vc-face `(:inherit ,vc-face :weight bold) 'mode-line)))
+        (uk-modeline--vc-text file branch face))))
   "Mode line construct to return propertized VC branch.")
 (put 'uk-modeline-vc-info 'risky-local-variable t)
 
