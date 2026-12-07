@@ -8,6 +8,8 @@ module Ukiran.HidingWindow
   , unhideLastWindow
   , hiddenCountCurrent
   , hiddenCountFor
+  , isWindowHidden
+  , syncHiddenTags
   ) where
 
 import qualified Data.Map.Strict as M
@@ -97,3 +99,28 @@ hiddenCountFor wsId = do
   st <- XS.get
   let HiddenMap m = pruneStaleWindows ws st
   return (length (M.findWithDefault [] wsId m))
+
+-- | Check whether a window is currently tracked as hidden in `HiddenMap`.
+isWindowHidden :: Window -> X Bool
+isWindowHidden win = do
+  ws <- gets X.windowset
+  st <- XS.get
+  let HiddenMap m = pruneStaleWindows ws st
+      allTracked = concat (M.elems m)
+  return (win `elem` allTracked)
+
+-- | Reconcile `hiddenTag` with the persisted `HiddenMap` after pruning closed
+-- windows.
+syncHiddenTags :: X ()
+syncHiddenTags = do
+  ws <- gets X.windowset
+  st <- XS.get
+  let cleaned@(HiddenMap m) = pruneStaleWindows ws st
+      trackedSet = concat (M.elems m)
+  XS.put cleaned
+  mapM_
+    (\w ->
+       if w `elem` trackedSet
+         then addTag hiddenTag w
+         else delTag hiddenTag w)
+    (W.allWindows ws)

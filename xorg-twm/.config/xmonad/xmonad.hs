@@ -32,6 +32,7 @@ import XMonad.Actions.Prefix
   , usePrefixArgument
   , withPrefixArgument
   )
+import XMonad.Actions.Promote
 import XMonad.Actions.RotSlaves (rotSlavesDown, rotSlavesUp)
 import XMonad.Actions.SwapWorkspaces (swapWithCurrent)
 import XMonad.Actions.ToggleFullFloat
@@ -133,10 +134,10 @@ main =
     . withEasySB
         (statusBarProp
            ("/home/ukiran/.config/xmobar/xmobar-uk " ++ colorScheme)
-           (copiesPP (xmobarColor colorBlue "" . wrap ":" "") myXmobarPP))
+           (copiesPP (xmobarColor colorBlue "" . wrap "^" " ") myXmobarPP))
         defToggleStrutsKey
     . docks
-    $ myConfig `additionalKeysP` myKeys `removeKeysP` ["M-S-q"]
+    $ myConfig `additionalKeysP` myKeys
 
 myConfig =
   def
@@ -144,8 +145,7 @@ myConfig =
     , layoutHook = myLayout
     , manageHook = myManageHook <> namedScratchpadManageHook myScratchpads
     , handleEventHook =
-        windowedFullscreenFixEventHook
-          <> trayerPaddingXmobarEventHook
+        windowedFullscreenFixEventHook <> trayerPaddingXmobarEventHook
     , startupHook = myStartupHook
     , workspaces = myWorkspaces
     , terminal = myTerminal
@@ -162,8 +162,8 @@ myLogHook = do
   updatePointer (0.5, 0.7) (0, 0)
 
 -- { Prompts, Bars & Popups }
-prompt :: XPConfig
-prompt =
+normalPromptCfg :: XPConfig
+normalPromptCfg =
   def
     { bgColor = colorBgMain
     , fgColor = colorFgMain
@@ -172,7 +172,7 @@ prompt =
     , borderColor = colorBgDim
     , font = myFont
     , alwaysHighlight = True
-    , height = 27
+    , height = 28
     , position = Top
     , promptBorderWidth = 1
     , historySize = 50
@@ -187,6 +187,18 @@ prompt =
     , sorter = fuzzySort
     , completionKey = (controlMask, xK_n)
     , prevCompletionKey = (controlMask, xK_p)
+    }
+
+confirmPromptCfg :: XPConfig
+confirmPromptCfg =
+  def
+    { bgColor = colorRed
+    , fgColor = colorWhite
+    , borderColor = colorRed
+    , font = myFont
+    , height = 28
+    , position = Top
+    , promptBorderWidth = 1
     }
 
 topBarConfig =
@@ -256,8 +268,8 @@ toggleShiftDynamic skips = do
     [] -> pure ()
     (x:_) -> toggleOrDoSkip skips viewShift x
 
-windowCountUk :: X (Maybe String)
-windowCountUk = do
+windowCount :: X (Maybe String)
+windowCount = do
   ws <- gets windowset
   let totalCount = length (W.integrate' (W.stack (W.workspace (W.current ws))))
   hiddenCount <- hiddenCountCurrent
@@ -279,20 +291,16 @@ myFocusMaster =
 -- | Kills focused window; for copies, kills only the copy.
 kill' :: X ()
 kill' =
-  withFocused $ \_ ->
-    unless False kill1
+  withFocused $ \w -> do
+    hidden <- isWindowHidden w
+    unless hidden kill1
 
 -- { Keybindings }
 myKeys :: [(String, X ())]
 myKeys =
-  [ ( "M-S-r"
-    , spawn
-        "xmonad --recompile && xmonad-restart.sh && \
-       \dunstify -a ignore -i '/home/ukiran/.config/xmonad/icons/new_xmonad.png' 'Reloaded Xmonad'")
-  , ("M-C-r", spawn "xmonad-restart.sh")
-  , ( "M-C-S-<Escape>"
-    , confirmPrompt prompt "exit Xmonad" $ io (exitWith ExitSuccess))
-  , ("M-p m", manPrompt prompt)
+  [ ( "M-C-S-<Escape>"
+    , confirmPrompt confirmPromptCfg "exit Xmonad" $ io (exitWith ExitSuccess))
+  , ("M-p m", manPrompt normalPromptCfg)
   , ("M-p p", spawn "rofi-pass")
   , ("M-a", spawn "rofi -show drun -show-icons")
   , ( "M-w"
@@ -310,32 +318,38 @@ myKeys =
   , ("M-<Home>", namedScratchpadAction myScratchpads "ncmpcpp")
   , ("M-g", rotSlavesDown)
   , ("M-S-g", rotSlavesUp)
-  , ("M-.", moveTo Next nonWS)
-  , ("M-,", moveTo Prev nonWS)
   , ("M-S-.", shiftTo Next nonWS >> moveTo Next nonWS)
   , ("M-S-,", shiftTo Prev nonWS >> moveTo Prev nonWS)
   , ("M-M1-.", shiftTo Next nonWS)
   , ("M-M1-,", shiftTo Prev nonWS)
-  , ("M-C-'", moveTo Next (hiddenWS :&: emptyWS :&: ignoredWS))
-  , ("M-C-;", moveTo Prev (hiddenWS :&: emptyWS :&: ignoredWS))
-  , ("M-<Backspace>", toggleWS' excludedWS)
-  , ("M-S-<Backspace>", toggleShiftDynamic excludedWS)
-  , ("M-'", moveTo Next (hiddenWS :&: Not emptyWS :&: ignoredWS))
-  , ("M-;", moveTo Prev (hiddenWS :&: Not emptyWS :&: ignoredWS))
   , ("M-S-'", shiftTo Next (hiddenWS :&: Not emptyWS :&: ignoredWS))
   , ("M-S-;", shiftTo Prev (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-.", moveTo Next nonWS)
+  , ("M-,", moveTo Prev nonWS)
+  , ("M-C-'", moveTo Next (hiddenWS :&: emptyWS :&: ignoredWS))
+  , ("M-C-;", moveTo Prev (hiddenWS :&: emptyWS :&: ignoredWS))
+  , ("M-'", moveTo Next (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-;", moveTo Prev (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-<Backspace>", toggleWS' excludedWS)
+  , ("M-S-<Backspace>", toggleShiftDynamic excludedWS)
   , ("M-l", sendMessage Expand)
   , ("M-h", sendMessage Shrink)
   , ("M-S-l", sendMessage MirrorShrink)
   , ("M-S-h", sendMessage MirrorExpand)
   , ("M-t", withFocused toggleFloat)
   , ("M-S-f", withFocused toggleFullFloat)
-  , ("M-C-d", killOthers)
-  , ("M-S-d", killAll)
   ]
     ++ easyMotionKeys
     ++ [ ("M-q", kill')
        , ("M-C-q", kill)
+       , ( "M-S-q"
+         , withPrefixArgument $ \prefix ->
+             case prefix of
+               Raw _ ->
+                 confirmPrompt confirmPromptCfg "kill ALL WINDOWS" $ killAll
+               _ ->
+                 confirmPrompt confirmPromptCfg "kill ALL OTHER WINDOWS"
+                   $ killOthers)
        , ("M-i", hideFocusedWindow)
        , ("M-S-i", unhideLastWindow)
        , ("M-f", withFocused (sendMessage . maximizeRestore))
@@ -344,7 +358,7 @@ myKeys =
        , ("M-j", windows W.focusDown)
        , ("M-k", windows W.focusUp)
        , ("M-m", myFocusMaster)
-       , ("M-S-m", windows W.swapMaster)
+       , ("M-S-m", promote) -- promote to master
        , ("M-C-m", windows W.shiftMaster)
        , ("M-S-j", windows W.swapDown)
        , ("M-S-k", windows W.swapUp)
@@ -359,9 +373,11 @@ myKeys =
            , (swapWithCurrent, "M1-")
            ]
        ]
-    ++ [ ("M-S-w", windowPrompt prompt BringCopy allWindows)
+    ++ [ ("M-c w", windowPrompt normalPromptCfg BringCopy allWindows)
        , ("M-c a", windows copyToAll)
-       , ("M-c x", killAllOtherCopies)
+       , ( "M-c x"
+         , confirmPrompt confirmPromptCfg "kill other copies"
+             $ killAllOtherCopies)
        , ("M-c q", kill1)
        , ("M-S-[", decWindowSpacing 2)
        , ("M-S-]", incWindowSpacing 2)
@@ -417,7 +433,7 @@ myXmobarPP =
     colorize c = xmobarColor c ""
     formatFocused = wrap " " " " . ppWindow
     formatUnfocused = const ""
-    formattedWindowCount = fmap (fmap (colorize colorFgInactive)) windowCountUk
+    formattedWindowCount = fmap (fmap (colorize colorFgInactive)) windowCount
     ppWindow =
       xmobarRaw
         . (\w ->
@@ -466,6 +482,7 @@ myManageHook =
 
 myStartupHook :: X ()
 myStartupHook = do
+  syncHiddenTags
   spawnOnce "bash $HOME/.config/startup/xtwm_startup.sh"
   spawnOnce
     ("trayer --edge top --align right --widthtype request --SetDockType true "
