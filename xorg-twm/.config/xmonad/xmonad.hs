@@ -1,11 +1,10 @@
 -- -*- compile-command: "xmonad --recompile" -*-
 import Colors.Current
-import Control.Monad -- (liftM2, unless)
+import Control.Monad (liftM2, unless)
 import qualified Data.Map as M
 import Data.Ratio ((%))
-
--- import Doc.Help
 import System.Exit
+import Ukiran.HidingWindow
 import XMonad
 import qualified XMonad.StackSet as W
 
@@ -19,38 +18,28 @@ import XMonad.Actions.CopyWindow
 import XMonad.Actions.CycleWS
   ( Direction1D(..)
   , WSType(..)
-  , anyWS
   , emptyWS
   , hiddenWS
   , ignoringWSs
   , moveTo
-  , nextScreen
-  , nextWS
-  , prevScreen
-  , prevWS
-  , shiftNextScreen
-  , shiftPrevScreen
   , shiftTo
-  , shiftToNext
-  , shiftToPrev
   , toggleOrDoSkip
   , toggleWS'
   )
-import XMonad.Actions.CycleWindows
 import XMonad.Actions.EasyMotion (EasyMotionConfig(..), selectWindow, textSize)
-import XMonad.Actions.Minimize
-  ( maximizeWindowAndFocus
-  , minimizeWindow
-  , withLastMinimized
-  , withMinimized
+import XMonad.Actions.Prefix
+  ( PrefixArgument(Raw)
+  , usePrefixArgument
+  , withPrefixArgument
   )
-import XMonad.Actions.SwapWorkspaces
+import XMonad.Actions.RotSlaves (rotSlavesDown, rotSlavesUp)
+import XMonad.Actions.SwapWorkspaces (swapWithCurrent)
 import XMonad.Actions.ToggleFullFloat
   ( toggleFullFloat
   , toggleFullFloatEwmhFullscreen
   )
-import XMonad.Actions.UpdatePointer
-import XMonad.Actions.WithAll (killAll, killOthers, sinkAll, withAll, withAll')
+import XMonad.Actions.UpdatePointer (updatePointer)
+import XMonad.Actions.WithAll (killAll, killOthers)
 
 import XMonad.Hooks.EwmhDesktops (ewmh, ewmhFullscreen)
 import XMonad.Hooks.ManageDocks (avoidStruts, checkDock, docks)
@@ -63,9 +52,6 @@ import XMonad.Hooks.ManageHelpers
   , isFullscreen
   )
 import XMonad.Hooks.RefocusLast (refocusLastLogHook, toggleFocus)
-import XMonad.Hooks.WorkspaceHistory (workspaceHistoryHookExclude)
-
-import XMonad.Hooks.Minimize
 import XMonad.Hooks.ShowWName (SWNConfig(..), showWNameLogHook)
 import XMonad.Hooks.StatusBar (defToggleStrutsKey, statusBarProp, withEasySB)
 import XMonad.Hooks.StatusBar.PP
@@ -74,59 +60,69 @@ import XMonad.Hooks.StatusBar.PP
   , ppSep
   , shorten
   , wrap
-  , xmobarBorder
   , xmobarColor
   , xmobarRaw
   , xmobarStrip
   )
 
-import XMonad.Actions.RotSlaves
-import qualified XMonad.Layout.BoringWindows as BW
 import XMonad.Layout.LayoutModifier (ModifiedLayout)
-import XMonad.Layout.Magnifier
-import XMonad.Layout.Master
+import XMonad.Layout.Magnifier (MagnifyThis(NoMaster), magnify)
 import XMonad.Layout.Maximize (maximizeRestore, maximizeWithPadding)
-import XMonad.Layout.Minimize (minimize)
-import XMonad.Layout.NoBorders (lessBorders, noBorders, smartBorders)
-import XMonad.Layout.NoFrillsDecoration
+import XMonad.Layout.NoBorders (smartBorders)
 import XMonad.Layout.PerWorkspace (onWorkspaces)
 import XMonad.Layout.Renamed (Rename(Replace), renamed)
 import XMonad.Layout.ResizableTile (MirrorResize(..), ResizableTall(..))
 import XMonad.Layout.Spacing
-import XMonad.Layout.Tabbed -- (Theme(..), shrinkText, tabbed)
+  ( Border(..)
+  , Spacing
+  , decWindowSpacing
+  , incWindowSpacing
+  , spacingRaw
+  , toggleWindowSpacingEnabled
+  )
+import XMonad.Layout.Tabbed (Theme(..), shrinkText, tabbed)
 
 import XMonad.Prompt
-import XMonad.Prompt.ConfirmPrompt
-import XMonad.Prompt.FuzzyMatch
-
--- import XMonad.Prompt.Layout
-import XMonad.Prompt.Man
-import XMonad.Prompt.Window
-import XMonad.Prompt.Workspace
-import XMonad.Prompt.XMonad
+import XMonad.Prompt.ConfirmPrompt (confirmPrompt)
+import XMonad.Prompt.FuzzyMatch (fuzzyMatch, fuzzySort)
+import XMonad.Prompt.Man (manPrompt)
+import XMonad.Prompt.Window (WindowPrompt(BringCopy), allWindows, windowPrompt)
 
 import XMonad.Util.EZConfig (additionalKeysP, removeKeysP)
 import XMonad.Util.Hacks
-  ( javaHack
-  , trayAbovePanelEventHook
-  , trayPaddingEventHook
-  , trayPaddingXmobarEventHook
-  , trayerAboveXmobarEventHook
-  , trayerPaddingXmobarEventHook
+  ( trayerPaddingXmobarEventHook
   , windowedFullscreenFixEventHook
   )
-import XMonad.Util.Loggers (logTitle, logTitles)
+import XMonad.Util.Loggers (logTitles)
 import XMonad.Util.NamedScratchpad
+  ( NamedScratchpad(NS)
+  , customFloating
+  , namedScratchpadAction
+  , namedScratchpadManageHook
+  , scratchpadWorkspaceTag
+  )
 import XMonad.Util.SpawnOnce (spawnOnce)
 
-import XMonad.Actions.Prefix
-  ( PrefixArgument(Raw)
-  , orIfPrefixed
-  , usePrefixArgument
-  , withPrefixArgument
-  )
-import XMonad.Layout.WindowNavigation
+-- { Constants & Shared Helpers }
+myTerminal :: String
+myTerminal = "urxvtc"
 
+myFont :: String
+myFont = "xft:Iosevka:weight=bold:size=12.75:antialias=true"
+
+myWorkspaces :: [String]
+myWorkspaces = map show [1 .. 9 :: Int] ++ [hiddenWorkspace]
+
+excludedWS :: [WorkspaceId]
+excludedWS = [scratchpadWorkspaceTag, hiddenWorkspace]
+
+wsTag :: Int -> WorkspaceId
+wsTag n = myWorkspaces !! (n - 1)
+
+viewShift :: WorkspaceId -> WindowSet -> WindowSet
+viewShift i = W.greedyView i . W.shift i
+
+-- { Main }
 main :: IO ()
 main =
   xmonad
@@ -136,14 +132,11 @@ main =
     . ewmh
     . withEasySB
         (statusBarProp
-           myXmobarCmd
-           (copiesPP (xmobarColor colorBlue "" . wrap (":") ("")) myXmobarPP))
+           ("/home/ukiran/.config/xmobar/xmobar-uk " ++ colorScheme)
+           (copiesPP (xmobarColor colorBlue "" . wrap ":" "") myXmobarPP))
         defToggleStrutsKey
     . docks
-    $ myConfig
-
-myXmobarCmd :: String
-myXmobarCmd = "/home/ukiran/.config/xmobar/xmobar-uk " ++ colorScheme
+    $ myConfig `additionalKeysP` myKeys `removeKeysP` ["M-S-q"]
 
 myConfig =
   def
@@ -153,54 +146,42 @@ myConfig =
     , handleEventHook =
         windowedFullscreenFixEventHook
           <> trayerPaddingXmobarEventHook
-          <> minimizeEventHook
     , startupHook = myStartupHook
     , workspaces = myWorkspaces
     , terminal = myTerminal
-    , logHook = myLogHook'
+    , logHook = myLogHook
     , borderWidth = 5
     , normalBorderColor = colorInactive
     , focusedBorderColor = colorActive
     }
-    `additionalKeysP` myKeys
-    `removeKeysP` ["M-S-q"]
 
-myLogHook' :: X ()
-myLogHook' = do
+myLogHook :: X ()
+myLogHook = do
   showWNameLogHook mySWNConfig
   refocusLastLogHook
   updatePointer (0.5, 0.7) (0, 0)
 
-myTerminal :: String
-myTerminal = "urxvtc"
-
--- Define browser variables
-browser :: String
-browser = "~/.Apps/zen-browser/zen-bin"
-
-privateBrowser :: String
--- privateBrowser = browser ++ " --private-window"
-privateBrowser = "firefox --private-window"
-
-myWorkspaces = map show [1 .. 9 :: Int]
-
+-- { Prompts, Bars & Popups }
 prompt :: XPConfig
 prompt =
   def
-    { fgColor = colorText
-    , fgHLight = colorText
-    , bgColor = colorInactive
+    { bgColor = colorBgMain
+    , fgColor = colorFgMain
+    , fgHLight = colorFgMain
     , bgHLight = colorBgCompletion
-    , font = "xft:Iosevka:weight=bold:size=11.25:antialias=true"
+    , borderColor = colorBgDim
+    , font = myFont
     , alwaysHighlight = True
-    , height = 25
+    , height = 27
     , position = Top
-    , promptBorderWidth = 0
+    , promptBorderWidth = 1
     , historySize = 50
     , historyFilter = deleteAllDuplicates
-    , maxComplRows = Just 5 -- Max rows to show in completion window
-        -- , maxComplColumns = Just 5
-    , promptKeymap = emacsLikeXPKeymap
+    , maxComplRows = Just 5
+    , maxComplColumns = Just 1
+    , promptKeymap =
+        M.fromList [((controlMask, xK_u), killBefore)]
+          `M.union` emacsLikeXPKeymap
     , complCaseSensitivity = CaseInSensitive
     , searchPredicate = fuzzyMatch
     , sorter = fuzzySort
@@ -210,12 +191,12 @@ prompt =
 
 topBarConfig =
   def
-    { activeColor = colorBgDim
-    , activeBorderColor = colorBlack
-    , activeTextColor = colorBlack
-    , inactiveColor = colorWhite
-    , inactiveBorderColor = colorWhite
-    , inactiveTextColor = colorBlack
+    { activeColor = colorWhite
+    , activeBorderColor = colorFgMain
+    , activeTextColor = colorFgMain
+    , inactiveColor = colorBgInactive
+    , inactiveBorderColor = colorBgInactive
+    , inactiveTextColor = colorFgDim
     , urgentColor = colorRed
     , urgentBorderColor = colorRed
     , urgentTextColor = colorWhite
@@ -227,13 +208,13 @@ mySWNConfig =
   def
     { swn_font = "xft:Iosevka:weight=bold:size=31.25:antialias=true"
     , swn_bgcolor = colorActive
-    , swn_color = colorText
+    , swn_color = colorWhite
     , swn_fade = 1
     }
 
+-- { Layouts }
 myLayout =
   avoidStruts
-    $ BW.boringWindows
     $ onWorkspaces ["1", "8", "9"] (tabs ||| tiled)
     $ tiled ||| tabs ||| mtile ||| hacking
   where
@@ -244,92 +225,64 @@ myLayout =
       setName "Tall"
         $ smartBorders
         $ maximizeWithPadding 1
-        $ minimize
-        -- $ mySpacing' 2
         $ myScreenSpacing 3
-        $ ResizableTall nmaster delta ratio []
-    nmaster = 1
-    ratio = 1 / 2
-    delta = 3 / 100
+        $ ResizableTall 1 (3 / 100) (1 / 2) []
 
-mySpacing ::
-     Integer -> l a -> XMonad.Layout.LayoutModifier.ModifiedLayout Spacing l a
-mySpacing i = spacingRaw False (Border i i i i) True (Border i i i i) True
-
--- Below is a variation of the above except no borders are applied
--- if fewer than two windows. So a single window has no gaps.
-mySpacing' ::
-     Integer -> l a -> XMonad.Layout.LayoutModifier.ModifiedLayout Spacing l a
-mySpacing' i = spacingRaw True (Border i i i i) True (Border i i i i) True
-
-myScreenSpacing ::
-     Integer -> l a -> XMonad.Layout.LayoutModifier.ModifiedLayout Spacing l a
+myScreenSpacing :: Integer -> l a -> ModifiedLayout Spacing l a
 myScreenSpacing i = spacingRaw True (Border i i i i) True (Border 0 0 0 0) False
 
 setName :: String -> l a -> ModifiedLayout Rename l a
 setName n = renamed [Replace n]
 
-rTall :: Int -> Rational -> Rational -> ResizableTall l
-rTall m r c = ResizableTall m r c []
-
-switchToLayout :: String -> X ()
-switchToLayout = sendMessage . JumpToLayout
-
-viewShift :: WorkspaceId -> WindowSet -> WindowSet
-viewShift i = W.greedyView i . W.shift i
+-- { Scratchpads & Window Actions }
+myScratchpads =
+  [ NS
+      "ncmpcpp"
+      (myTerminal ++ " -name ncmpcpp -e ncmpcpp")
+      (title =? "ncmpcpp")
+      (customFloating $ W.RationalRect (1 / 6) (1 / 6) (2 / 3) (2 / 3))
+  , NS
+      "Main"
+      (myTerminal ++ " -name Main -e tmux new-session -A -s 'Main'")
+      (title =? "Main" <&&> appName =? "Main" <&&> resource =? "Main")
+      (doRectFloat $ W.RationalRect (1 / 20) (1 / 20) (18 / 20) (18 / 20))
+  ]
 
 toggleShiftDynamic :: [WorkspaceId] -> X ()
 toggleShiftDynamic skips = do
   ws <- gets (W.workspaces . windowset)
   cur <- gets (W.currentTag . windowset)
-  let hidden = filter (\w -> W.tag w `notElem` skips && W.tag w /= cur) ws
-  case hidden of
-    [] -> return ()
-    (x:_) -> toggleOrDoSkip skips viewShift (W.tag x)
+  case [W.tag w | w <- ws, W.tag w `notElem` skips, W.tag w /= cur] of
+    [] -> pure ()
+    (x:_) -> toggleOrDoSkip skips viewShift x
 
-maximizeFocusedOrLastMinimized :: X ()
-maximizeFocusedOrLastMinimized =
-  withFocused $ \w -> do
-    withMinimized $ \minimized ->
-      if w `elem` minimized
-        then maximizeWindowAndFocus w
-        else withLastMinimized maximizeWindowAndFocus
-
-windowCount :: X (Maybe String)
-windowCount = do
+windowCountUk :: X (Maybe String)
+windowCountUk = do
   ws <- gets windowset
-  let currentWindows = W.integrate' (W.stack (W.workspace (W.current ws)))
-  -- Get minimized windows
-  minimizedWindows <- withMinimized return
-  let totalCount = length currentWindows
-      minimizedCount = length (filter (`elem` currentWindows) minimizedWindows)
-  return
-    $ Just
-    $ case minimizedCount of
-        0 ->
-          if totalCount > 0
-            then show totalCount
-            else ""
-        _ ->
-          let visibleCount = totalCount - minimizedCount
-           in if visibleCount > 0
-                then show visibleCount ++ ", +" ++ show minimizedCount
-                else "+" ++ show minimizedCount
+  let totalCount = length (W.integrate' (W.stack (W.workspace (W.current ws))))
+  hiddenCount <- hiddenCountCurrent
+  pure . Just
+    $ case (totalCount > 0, hiddenCount > 0) of
+        (False, False) -> ""
+        (True, False) -> show totalCount
+        (False, True) -> "+" ++ show hiddenCount
+        (True, True) -> show totalCount ++ ", +" ++ show hiddenCount
 
-myScratchpads =
-  [ NS
-      "ncmpcpp"
-      "urxvtc -name ncmpcpp -e ncmpcpp"
-      (title =? "ncmpcpp")
-      (customFloating $ W.RationalRect (1 / 6) (1 / 6) (2 / 3) (2 / 3))
-  , NS
-      "Main"
-      "urxvtc -name Main -e tmux new-session -A -s 'Main'"
-      (title =? "Main" <&&> appName =? "Main" <&&> resource =? "Main")
-      (doRectFloat $ W.RationalRect (1 / 20) (1 / 20) (18 / 20) (18 / 20))
-      -- (doRectFloat $ W.RationalRect (1 / 8) (1 / 8) (3 / 4) (3 / 4))
-  ]
+myFocusMaster :: X ()
+myFocusMaster =
+  withWindowSet $ \wset ->
+    case W.index wset of
+      (x:_)
+        | Just x == W.peek wset -> toggleFocus
+      _ -> windows W.focusMaster
 
+-- | Kills focused window; for copies, kills only the copy.
+kill' :: X ()
+kill' =
+  withFocused $ \_ ->
+    unless False kill1
+
+-- { Keybindings }
 myKeys :: [(String, X ())]
 myKeys =
   [ ( "M-S-r"
@@ -339,128 +292,65 @@ myKeys =
   , ("M-C-r", spawn "xmonad-restart.sh")
   , ( "M-C-S-<Escape>"
     , confirmPrompt prompt "exit Xmonad" $ io (exitWith ExitSuccess))
-  -- , ("M-S-/", xmessage myHelp)
-  -- , ("M-p l", layoutPrompt prompt)
-  -- , ("M-C-p", switchToLayout "threeCol")
-  -- , ("M-<F9>", spawn browser)
-  -- , ("M-S-<F9>", spawn privateBrowser)
-      -- , ("M-S-<F9>", spawnOn "6" "firefox")
   , ("M-p m", manPrompt prompt)
   , ("M-p p", spawn "rofi-pass")
   , ("M-a", spawn "rofi -show drun -show-icons")
   , ( "M-w"
-    , withPrefixArgument $ \prefix -> do
+    , withPrefixArgument $ \prefix ->
         case prefix of
-          Raw _ -> spawn "rofi -show windowcd" -- With prefix argument
-          _ -> spawn "rofi -show window -show-icons" -- Without prefix argument
-     )
+          Raw _ -> spawn "rofi -show windowcd"
+          _ -> spawn "rofi -show window -show-icons")
   , ("M-s", spawn "rofi -show run")
   , ("M-d", spawn "rofi -show filebrowser -show-icons")
-  , ("M-e", spawn "emacsclient -c -a 'emacs'")
-  -- , ("M-C-e", spawn "emacsclient --eval '(emacs-everywhere)'")
-  -- , ("M-S-e", spawn "emacsclient --eval '(tinee)' -a ''")
-  , ("M-<Return>", spawn "urxvtc -e tmux new-session -A -s 'Main'")
+  , ("M-e e", spawn "emacsclient -c -a 'emacs'")
+  , ("M-e m", spawn "emacsclient -c -a 'emacs' --eval '(progn (notmuch))'")
+  , ("M-e f", spawn "emacsclient -c -a 'emacs' --eval '(progn (elfeed))'")
+  , ("M-<Return>", spawn (myTerminal ++ " -e tmux new-session -A -s 'Main'"))
   , ("M-<End>", namedScratchpadAction myScratchpads "Main")
   , ("M-<Home>", namedScratchpadAction myScratchpads "ncmpcpp")
   , ("M-g", rotSlavesDown)
   , ("M-S-g", rotSlavesUp)
+  , ("M-.", moveTo Next nonWS)
+  , ("M-,", moveTo Prev nonWS)
+  , ("M-S-.", shiftTo Next nonWS >> moveTo Next nonWS)
+  , ("M-S-,", shiftTo Prev nonWS >> moveTo Prev nonWS)
+  , ("M-M1-.", shiftTo Next nonWS)
+  , ("M-M1-,", shiftTo Prev nonWS)
+  , ("M-C-'", moveTo Next (hiddenWS :&: emptyWS :&: ignoredWS))
+  , ("M-C-;", moveTo Prev (hiddenWS :&: emptyWS :&: ignoredWS))
+  , ("M-<Backspace>", toggleWS' excludedWS)
+  , ("M-S-<Backspace>", toggleShiftDynamic excludedWS)
+  , ("M-'", moveTo Next (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-;", moveTo Prev (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-S-'", shiftTo Next (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-S-;", shiftTo Prev (hiddenWS :&: Not emptyWS :&: ignoredWS))
+  , ("M-l", sendMessage Expand)
+  , ("M-h", sendMessage Shrink)
+  , ("M-S-l", sendMessage MirrorShrink)
+  , ("M-S-h", sendMessage MirrorExpand)
+  , ("M-t", withFocused toggleFloat)
+  , ("M-S-f", withFocused toggleFullFloat)
+  , ("M-C-d", killOthers)
+  , ("M-S-d", killAll)
   ]
-    ++ [ ("M-.", moveTo Next nonNSP)
-       , ("M-,", moveTo Prev nonNSP)
-       , ("M-S-.", shiftTo Next nonNSP >> moveTo Next nonNSP)
-       , ("M-S-,", shiftTo Prev nonNSP >> moveTo Prev nonNSP)
-       , ("M-M1-.", shiftTo Next nonNSP)
-       , ("M-M1-,", shiftTo Prev nonNSP)
-       , ( "M-C-'"
-         , moveTo Next
-             $ hiddenWS :&: emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       , ( "M-C-;"
-         , moveTo Prev
-             $ hiddenWS :&: emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       , ("M-<Backspace>", toggleWS' ["NSP"])
-       , ("M-S-<Backspace>", toggleShiftDynamic ["NSP"])
-       , ( "M-'"
-         , moveTo Next
-             $ hiddenWS :&: Not emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       , ( "M-;"
-         , moveTo Prev
-             $ hiddenWS :&: Not emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       , ( "M-S-'"
-         , shiftTo Next
-             $ hiddenWS :&: Not emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       , ( "M-S-;"
-         , shiftTo Prev
-             $ hiddenWS :&: Not emptyWS :&: ignoringWSs [scratchpadWorkspaceTag])
-       -- , ("M-n", refresh) -- What it does?
-       , ("M-l", sendMessage Expand)
-       , ("M-h", sendMessage Shrink)
-       , ("M-S-l", sendMessage MirrorShrink)
-       , ("M-S-h", sendMessage MirrorExpand)
-       , ("M-t", withFocused toggleFloat)
-       , ("M-S-f", withFocused toggleFullFloat)
-       , ("M-C-d", killOthers)
-       , ("M-S-d", killAll)
-             -- ("M-S-y", workspacePrompt def (windows . W.shift)),
-             -- ("M-S-y" , windowPrompt def { autoComplete = Just 500000 }
-             --                               Goto allApplications),
-             -- EasyMotion
-       , ( "M-o o"
-         , selectWindow
-             def
-               { txtCol = "Green"
-               , cancelKey = xK_Escape
-               , emFont = "xft:Iosevka:weight=bold:pixelsize=40:antialias=true"
-               , overlayF = textSize
-               }
-             >>= (`whenJust` windows . W.focusWindow))
-       , ( "M-o M-o"
-         , selectWindow
-             def
-               { txtCol = "Green"
-               , cancelKey = xK_Escape
-               , emFont = "xft:Iosevka:weight=bold:pixelsize=40:antialias=true"
-               , overlayF = textSize
-               }
-             >>= (`whenJust` windows . W.focusWindow))
-       , ( "M-o x"
-         , selectWindow
-             def
-               { txtCol = "Red"
-               , cancelKey = xK_Escape
-               , emFont = "xft:Iosevka:weight=bold:pixelsize=40:antialias=true"
-               , overlayF = textSize
-               }
-             >>= (`whenJust` killWindow))
-       , ( "M-o M-x"
-         , selectWindow
-             def
-               { txtCol = "Red"
-               , cancelKey = xK_Escape
-               , emFont = "xft:Iosevka:weight=bold:pixelsize=40:antialias=true"
-               , overlayF = textSize
-               }
-             >>= (`whenJust` killWindow))
-             -- clients
-       , ("M-q", kill')
+    ++ easyMotionKeys
+    ++ [ ("M-q", kill')
        , ("M-C-q", kill)
-       , ("M-i", withFocused minimizeWindow)
-       , ("M-S-i", maximizeFocusedOrLastMinimized)
+       , ("M-i", hideFocusedWindow)
+       , ("M-S-i", unhideLastWindow)
        , ("M-f", withFocused (sendMessage . maximizeRestore))
-       , ("M-<Tab>", BW.focusDown)
-       , ("M-S-<Tab>", BW.focusUp)
-       , ("M-j", BW.focusDown)
-       , ("M-k", BW.focusUp)
-       -- , ("M-g", W.focusDown')
-       -- , ("M-S-g", W.focusUp')
-       -- , ("M-m", BW.focusMaster)
+       , ("M-<Tab>", windows W.focusDown)
+       , ("M-S-<Tab>", windows W.focusUp)
+       , ("M-j", windows W.focusDown)
+       , ("M-k", windows W.focusUp)
        , ("M-m", myFocusMaster)
        , ("M-S-m", windows W.swapMaster)
        , ("M-C-m", windows W.shiftMaster)
-       , ("M-S-j", BW.swapDown)
-       , ("M-S-k", BW.swapUp)
+       , ("M-S-j", windows W.swapDown)
+       , ("M-S-k", windows W.swapUp)
        ]
     ++ [ ("M-" ++ m ++ k, windows $ f i)
-       | (i, k) <- zip (myWorkspaces) (map show [1 :: Int ..])
+       | (i, k) <- zip myWorkspaces (map show [1 :: Int ..])
        , (f, m) <-
            [ (W.view, "")
            , (W.shift, "S-")
@@ -469,131 +359,98 @@ myKeys =
            , (swapWithCurrent, "M1-")
            ]
        ]
-    ++ [("M-S-w", windowPrompt prompt BringCopy allWindows)]
-    ++ [ ("M-c a", windows copyToAll)
+    ++ [ ("M-S-w", windowPrompt prompt BringCopy allWindows)
+       , ("M-c a", windows copyToAll)
        , ("M-c x", killAllOtherCopies)
        , ("M-c q", kill1)
-       ]
-    ++ [ ("M-S-[", decWindowSpacing 2)
+       , ("M-S-[", decWindowSpacing 2)
        , ("M-S-]", incWindowSpacing 2)
        , ("M-C-<Space>", toggleWindowSpacingEnabled)
        ]
   where
-    nonNSP = WSIs (return (\ws -> W.tag ws /= "NSP"))
+    ignoredWS = ignoringWSs excludedWS
+    nonWS = WSIs (pure (\ws -> W.tag ws `notElem` excludedWS))
     toggleFloat w =
       windows
         (\s ->
            if M.member w (W.floating s)
              then W.sink w s
-             else (W.float w (W.RationalRect (1 / 8) (1 / 8) (3 / 4) (3 / 4)) s))
+             else W.float w (W.RationalRect (1 / 8) (1 / 8) (3 / 4) (3 / 4)) s)
+    easyMotionCfg col =
+      def
+        { txtCol = col
+        , cancelKey = xK_Escape
+        , emFont = "xft:Iosevka:weight=bold:pixelsize=40:antialias=true"
+        , overlayF = textSize
+        }
+    easyMotionKeys =
+      [ ( "M-o o"
+        , selectWindow (easyMotionCfg "Green")
+            >>= (`whenJust` (windows . W.focusWindow)))
+      , ( "M-o M-o"
+        , selectWindow (easyMotionCfg "Green")
+            >>= (`whenJust` (windows . W.focusWindow)))
+      , ( "M-o x"
+        , selectWindow (easyMotionCfg "Red") >>= (`whenJust` killWindow))
+      , ( "M-o M-x"
+        , selectWindow (easyMotionCfg "Red") >>= (`whenJust` killWindow))
+      ]
 
--- TODO: setup with BoringWindows
-myFocusMaster :: X ()
-myFocusMaster =
-  withWindowSet $ \wset ->
-    case W.index wset of
-      [] -> pure ()
-      (x:_) ->
-        if Just x == W.peek wset
-          then toggleFocus
-          else BW.focusMaster
-
-{- | Kills focused window unless minimized. For Copied windows, kills
-only the Copy. Preserves minimized windows.
--}
-kill' :: X ()
-kill' =
-  withFocused $ \window -> do
-    minimized <- withMinimized return
-    unless (window `elem` minimized) kill1
-
-minimizeIndicator :: X (Maybe String)
-minimizeIndicator = do
-  mw <- gets (W.peek . windowset)
-  case mw of
-    Nothing -> return Nothing
-    Just window -> do
-      minimizedWindows <- withMinimized return
-      return
-        $ if window `elem` minimizedWindows
-            then Just "H"
-            else Nothing
-
+-- { Status Bar }
 myXmobarPP :: PP
 myXmobarPP =
-  filterOutWsPP [scratchpadWorkspaceTag]
+  filterOutWsPP excludedWS
     $ def
-        { ppSep = slategray " | "
+        { ppSep = colorize colorBgDim " | "
         , ppTitleSanitize = xmobarStrip
-        , ppCurrent = tagActive . wrap " " " "
-        , ppVisible = yellow . wrap ("(") (")")
+        , ppCurrent = xmobarColor colorWhite colorActive . wrap " " " "
+        , ppVisible = colorize colorYellow . wrap "(" ")"
         , ppHidden = wrap " " " "
-        , ppHiddenNoWindows = gray . const ""
-        , ppUrgent = tagUrgent . wrap " " " "
-        , ppLayout = wrap " " " " . lowWhite
+        , ppHiddenNoWindows = const ""
+        , ppUrgent = xmobarColor colorWhite colorWhite . wrap " " " "
+        , ppLayout = wrap " " " " . colorize colorFgInactive
         , ppOrder = \(ws:l:_:ex) -> [ws, l] ++ ex
         , ppExtras =
-            [ formattedWindowCount
-            -- , minimizeIndicator
-            , logTitles formatFocused formatUnfocused
-            ]
+            [formattedWindowCount, logTitles formatFocused formatUnfocused]
         }
   where
+    colorize c = xmobarColor c ""
     formatFocused = wrap " " " " . ppWindow
     formatUnfocused = const ""
-    formattedWindowCount :: X (Maybe String)
-    formattedWindowCount = fmap (fmap $ lowWhite) windowCount
-    ppWindow :: String -> String
+    formattedWindowCount = fmap (fmap (colorize colorFgInactive)) windowCountUk
     ppWindow =
       xmobarRaw
         . (\w ->
              if null w
                then "untitled"
                else w)
-        . shorten 50
-    blue, yellow, red, lowWhite, cyan, slategray, gray :: String -> String
-    tagActive = xmobarColor colorWhite colorActive
-    tagUrgent = xmobarColor colorWhite colorWhite
-    tagHidden = xmobarColor colorBlack colorInactive
-    blue = xmobarColor colorBlue ""
-    yellow = xmobarColor colorYellow ""
-    red = xmobarColor colorRed ""
-    white = xmobarColor colorWhite ""
-    lowWhite = xmobarColor colorFgInactive ""
-    cyan = xmobarColor colorCyan ""
-    slategray = xmobarColor colorFgDim ""
-    gray = xmobarColor colorInactive ""
+        . shorten 30
 
+-- { Rules & Startup }
 myManageHook :: ManageHook
 myManageHook =
   composeAll
-    [ className =? "Gimp" --> viewShiftHook (myWorkspaces !! 7)
-    , title
-        =? "World"
-        --> doRectFloat (W.RationalRect (1 % 4) (1 % 4) (1 % 2) (1 % 2))
-    , title
-        =? "tinee"
-        --> doRectFloat (W.RationalRect (1 % 4) (1 % 4) (1 % 2) (1 % 2))
-    , title =? "EEverywhere" --> viewShiftHook (myWorkspaces !! 8)
-    , className
-        =? "mpv"
-        --> doRectFloat (W.RationalRect (1 % 4) (1 % 4) (1 % 2) (1 % 2))
+    [ className =? "Gimp" --> viewShiftHook (wsTag 8)
+    , title =? "World" --> halfRect
+    , title =? "tinee" --> halfRect
+    , title =? "EEverywhere" --> viewShiftHook (wsTag 9)
+    , className =? "mpv" --> halfRect
     , className =? "Firefox" <&&> resource =? "Toolkit" --> doFloat
     , resource =? "desktop_window" --> doIgnore
     , className =? "gumdialog" --> doCenterFloat
     , title =? "Gum Dialog" --> doCenterFloat
-    , className =? "Brave-browser" --> viewShiftHook (myWorkspaces !! 0)
-    , className =? "Helium" --> viewShiftHook (myWorkspaces !! 0)
-    , className =? "Vivaldi-stable" --> viewShiftHook (myWorkspaces !! 0)
-    , className =? "TelegramDesktop" --> viewShiftHook (myWorkspaces !! 8)
-    , className =? "Tor Browser" --> viewShiftHook (myWorkspaces !! 8)
-    , className =? "calibre" --> viewShiftHook (myWorkspaces !! 8)
-    , className =? "qBittorrent" --> viewShiftHook (myWorkspaces !! 8)
-    , className =? "Liferea" --> viewShiftHook (myWorkspaces !! 7)
-    , className =? "Wireshark" --> viewShiftHook (myWorkspaces !! 7)
-    , className =? "Thunderbird" --> viewShiftHook (myWorkspaces !! 7)
-    , className =? "Blender" --> viewShiftHook (myWorkspaces !! 7)
-    , className =? "Inkscape" --> viewShiftHook (myWorkspaces !! 7)
+    , className =? "Brave-browser" --> viewShiftHook (wsTag 1)
+    , className =? "Helium" --> viewShiftHook (wsTag 1)
+    , className =? "Vivaldi-stable" --> viewShiftHook (wsTag 1)
+    , className =? "TelegramDesktop" --> viewShiftHook (wsTag 9)
+    , className =? "Tor Browser" --> viewShiftHook (wsTag 9)
+    , className =? "calibre" --> viewShiftHook (wsTag 9)
+    , className =? "qBittorrent" --> viewShiftHook (wsTag 9)
+    , className =? "Liferea" --> viewShiftHook (wsTag 8)
+    , className =? "Wireshark" --> viewShiftHook (wsTag 8)
+    , className =? "Thunderbird" --> viewShiftHook (wsTag 8)
+    , className =? "Blender" --> viewShiftHook (wsTag 8)
+    , className =? "Inkscape" --> viewShiftHook (wsTag 8)
     , className
         =? "qBittorrent"
         <&&> title
@@ -604,6 +461,7 @@ myManageHook =
     , checkDock --> doLower
     ]
   where
+    halfRect = doRectFloat (W.RationalRect (1 % 4) (1 % 4) (1 % 2) (1 % 2))
     viewShiftHook = doF . liftM2 (.) W.greedyView W.shift
 
 myStartupHook :: X ()
