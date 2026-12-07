@@ -1,3 +1,8 @@
+(defcfg
+  process-unmapped-keys yes
+  linux-continue-if-no-devs-found yes
+)
+
 (defsrc
    ;; \
    lctl
@@ -26,8 +31,4 @@
   @rsuper_mod
   @caps_mod
   @rep_mod
-)
-
-(defcfg
-  process-unmapped-keys yes
 )

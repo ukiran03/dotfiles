@@ -135,7 +135,7 @@ makeConfig t =
                50)
         , Run
             (DiskU
-               [ ("/", "<fc=" ++ gray t ++ ">r</fc><free>")
+               [ ("/", "<fc=" ++ gray t ++ ">/</fc><free>")
                , ("/home", "<fc=" ++ gray t ++ ">~</fc><free>")
                ]
                ["-L", "20", "-H", "50", "-m", "1", "-p", "3"]
@@ -195,13 +195,13 @@ makeConfig t =
           ++ tBorder t
           ++ ">|</fc> %XMonadLog% } %date% {<fc="
           ++ green t
-          ++ "><fn=1>\x294D</fn></fc>%netusage% %wlp3s0% <fc="
+          ++ "><fn=1>\x294D</fn></fc>%netusage% %wlp3s0%<fc="
           ++ tBorder t
           ++ ">|</fc> <fc="
           ++ gray t
           ++ ">\xF42F  </fc>%notmuch% <fc="
           ++ gray t
-          ++ ">\xF00DF </fc>%brightness%  %disku%  %cpu% %memory%  %default:Master% %battery% %trayerpad%"
+          ++ ">\xF00DF </fc>%brightness%  %cpu% %memory%  %default:Master% %battery% %trayerpad%"
     }
 
 main :: IO ()

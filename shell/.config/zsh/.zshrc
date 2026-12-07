@@ -155,6 +155,9 @@ fi
 
 # source /home/ukiran/dotfiles/shell/.config/zsh/completions/_kubectl
 
+# Mise
+eval "$(mise activate zsh)"
+
 # Google Cloud SDK
 GCLOUD_SDK_DIR="$HOME/.local/gke/google-cloud-sdk"
 
@@ -172,3 +175,4 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 # pnpm end
+. "/home/ukiran/.deno/env"

@@ -340,7 +340,8 @@ e() {
     # Default to the current directory (.) if no argument is provided
     local dir="${1:-.}"
 
-    emacsclient -c "$dir" > /dev/null 2>&1 & disown
+    # emacsclient -c "$dir" > /dev/null 2>&1 & disown
+    emacsclient -nc -a 'emacs' "$dir" > /dev/null 2>&1 & disown
 }
 
 alias emacsn="emacsclient -nw"

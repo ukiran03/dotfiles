@@ -52,6 +52,19 @@ ctrl + shift + Print
 alt + Print
     /home/ukiran/.local/sbin/screenshot.sh -w
 
+# super + Print
+     # /usr/local/bin/nas_tunnel
+
+# # Mod+1 : Full window
+# super + KP_End
+#     /usr/local/bin/nas_tunnel
+# # Mod+2 : Direct Crop
+# super + KP_Down
+#     /usr/local/bin/nas_tunnel -d
+# # Mod+3 : Custom Crop
+# super + KP_Next
+#     /usr/local/bin/nas_tunnel -x
+
 # Browser, Chat
 super + {F10, F11, F12}
     {telegram-desktop, tor-browser, qbittorrent}

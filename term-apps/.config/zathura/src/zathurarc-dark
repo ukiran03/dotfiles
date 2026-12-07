@@ -13,7 +13,7 @@
 set window-height 3000
 set window-width 3000
 
-set font "inconsolata 9"
+set font "Iosevka 14"
 
 # copy selection to system clipboard
 set selection-clipboard clipboard

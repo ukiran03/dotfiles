@@ -165,3 +165,4 @@ export XCURSOR_SIZE=18
 if [ -n "$BASH_VERSION" ] && [ -f "$HOME/.bashrc" ]; then
     . "$HOME/.bashrc"
 fi
+. "/home/ukiran/.deno/env"
