@@ -89,6 +89,7 @@ import XMonad.Prompt.FuzzyMatch (fuzzyMatch, fuzzySort)
 import XMonad.Prompt.Man (manPrompt)
 import XMonad.Prompt.Window (WindowPrompt(BringCopy), allWindows, windowPrompt)
 
+import XMonad.Util.ClickableWorkspaces
 import XMonad.Util.EZConfig (additionalKeysP, removeKeysP)
 import XMonad.Util.Hacks
   ( trayerPaddingXmobarEventHook
@@ -134,7 +135,8 @@ main =
     . withEasySB
         (statusBarProp
            ("/home/ukiran/.config/xmobar/xmobar-uk " ++ colorScheme)
-           (copiesPP (xmobarColor colorBlue "" . wrap "^" " ") myXmobarPP))
+           (clickablePP
+              =<< copiesPP (xmobarColor colorBlue "" . wrap "^" " ") myXmobarPP))
         defToggleStrutsKey
     . docks
     $ myConfig `additionalKeysP` myKeys

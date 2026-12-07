@@ -107,7 +107,7 @@ makeConfig t =
                , "awk '/wlp3s0/ {print $2 + $10}' /proc/net/dev | numfmt --to=iec"
                ]
                "netusage"
-               30)
+               100)
         , Run
             (Cpu
                [ "-t"
@@ -184,7 +184,7 @@ makeConfig t =
                , "<fc=" ++ red t ++ "><fn=1>\xF071 </fn></fc>"
                ]
                10)
-        , Run XMonadLog
+        , Run UnsafeXMonadLog
         ]
     , sepChar = "%"
     , alignSep = "}{"
@@ -193,7 +193,7 @@ makeConfig t =
           ++ icon t
           ++ "/> <fc="
           ++ tBorder t
-          ++ ">|</fc> %XMonadLog% } %date% {<fc="
+          ++ ">|</fc> %UnsafeXMonadLog% } %date% {<fc="
           ++ green t
           ++ "><fn=1>\x294D</fn></fc>%netusage% %wlp3s0%<fc="
           ++ tBorder t
