@@ -44,9 +44,9 @@ darkTheme =
     , tBorder = "#3c4449"
     , gray = "#6D8895"
     , red = "#ff5f59"
-    , green = "#88ca9f"
-    , blue = "#42A5F5"
-    , cyan = "#00eff0"
+    , green = "#8bd49c"
+    , blue = "#2fafff"
+    , cyan = "#00fcfc"
     , icon = "xmonad_dark.xpm"
     }
 

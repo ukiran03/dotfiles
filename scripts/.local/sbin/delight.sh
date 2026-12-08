@@ -400,6 +400,7 @@ if [[ "$2" == "-f" ]] || [[ "$global_theme" != "$mode" ]]; then
 		pids+=($!) # Fixed: was pid+=(!$)
 	done
 
+    killall xmobar-uk 2>/dev/null || true # actually, the xmonad should do this
 	killall dunst 2>/dev/null || true
 	_wallpaper "$mode"
 
