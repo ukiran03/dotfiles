@@ -4,7 +4,12 @@ module Config.Keys
 
 import Config.Constants (excludedWS, myTerminal, myWorkspaces, viewShift)
 import Config.Layouts
-import Config.Prompts (confirmPromptCfg, normalPromptCfg)
+import Config.Prompts
+  ( confirmPromptCfg
+  , myTermXPConfig
+  , normalPromptCfg
+  , termCmdPrompt
+  )
 import Config.Scratchpads (myScratchpads)
 import Control.Monad (unless)
 import qualified Data.Map as M
@@ -83,6 +88,7 @@ myKeys =
   [ ( "M-C-S-<Escape>"
     , confirmPrompt confirmPromptCfg "exit Xmonad" $ io (exitWith ExitSuccess))
   , ("M-p m", manPrompt normalPromptCfg)
+  , ("M-p s", termCmdPrompt myTermXPConfig)
   , ("M-p p", spawn "rofi-pass")
   , ("M-a", spawn "rofi -show drun -show-icons")
   , ( "M-w"
